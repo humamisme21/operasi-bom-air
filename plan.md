@@ -69,7 +69,7 @@ Urutan yang disarankan: dari yang **paling kecil dan paling aman** ke yang palin
 
 | # | Fitur | Ukuran | Kenapa urutan ini |
 |---|---|---|---|
-| A | Papan skor terbaik | Kecil | Nggak menyentuh simulasi. Cocok buat pemanasan. |
+| A | Papan skor terbaik ✅ | Kecil | Nggak menyentuh simulasi. Cocok buat pemanasan. |
 | B | Tingkat kesulitan / peta tetap | Sedang | Jadi dasar papan skor per level. |
 | C | Suara | Sedang | Cuma menambah, nggak mengubah aturan main. |
 | D | Sekat bakar manual | Sedang–besar | Mengubah aturan main, jadi perlu diuji keseimbangannya. |
@@ -77,7 +77,9 @@ Urutan yang disarankan: dari yang **paling kecil dan paling aman** ke yang palin
 
 ---
 
-### A. Papan skor terbaik (`localStorage`)
+### A. Papan skor terbaik (`localStorage`) — ✅ selesai 24 Okt
+
+> Keputusan Humam: 5 skor, pakai baris "Rekor terbaikmu" di kartu briefing, tanpa tombol hapus. Di HP, kolom tanggal disembunyikan supaya satu skor muat satu baris.
 
 **Tujuan:** setelah misi selesai, pemain melihat 5 skor terbaiknya di perangkat itu.
 
@@ -237,7 +239,7 @@ npm test             # 1 putaran (butuh npm run build dulu)
 npm run test:ketat   # 3 putaran, wajib sebelum buka PR
 ```
 
-Tes menyalakan server lokal dari hasil build, lalu membuka game di **desktop (1280×800)** dan **HP (390×780)**. Di tiap ukuran ada 2 skenario: main biasa (`-main`) dan uji asap tetangga (`-batas`, membuka `/?uji=batas`). Totalnya 4 skenario per putaran.
+Tes menyalakan server lokal dari hasil build, lalu membuka game di **desktop (1280×800)** dan **HP (390×780)**. Di tiap ukuran ada 3 skenario: main biasa (`-main`), uji asap tetangga (`-batas`, membuka `/?uji=batas`), dan papan skor (`-skor`). Totalnya 6 skenario per putaran.
 
 | # | Yang dicek | Nama di keluaran | Lulus kalau |
 |---|---|---|---|
@@ -249,6 +251,14 @@ Tes menyalakan server lokal dari hasil build, lalu membuka game di **desktop (12
 | 6 | Tidak ada error | `tanpa_error` | Tidak ada `pageerror` selama main (lalu 4 bom air lagi di kecepatan 2×). |
 | 7 | Tanpa scroll samping | `tanpa_scroll_samping` | `scrollWidth <= innerWidth`. |
 | 8 | Asap tetangga | `asap_tetangga` | Gelembung `#neighbor` **pernah** muncul minimal sekali, dipantau pakai `MutationObserver`. *(hanya `-batas`)* |
+| 10 | Belum ada rekor | `belum_ada_rekor` | Penyimpanan kosong, jadi baris "Rekor terbaikmu" tersembunyi. *(hanya `-skor`, berlaku juga untuk baris di bawah)* |
+| 11 | Misi pertama | `skor_pertama` | Papan muncul dengan 1 baris yang disorot, dan "Rekor baru!" tampil. |
+| 12 | Misi kedua | `skor_kedua` | Papan berisi 2 baris yang urut. |
+| 13 | Tersimpan | `rekor_tersimpan` | Setelah refresh, baris "Rekor terbaikmu: NN%" muncul di kartu briefing. |
+| 14 | Urutan | `urutan` | Dengan 5 rekor isian (80–100%), skor baru masuk di posisi yang benar dan yang terbawah tergeser keluar. |
+| 15 | Maksimal 5 | `maksimal_5` | Papan penuh rekor 100% yang lebih cepat, jadi skor baru tidak masuk dan "Rekor baru!" tidak tampil. |
+| 16 | Data rusak | `data_rusak_aman` | Isi penyimpanan rusak, papan mulai dari kosong tanpa error. |
+| 17 | Mode privat | `tanpa_penyimpanan` | `localStorage` diblokir, layar akhir tetap muncul dan papan disembunyikan. |
 | 9 | Screenshot | — | `tests/out/<ukuran>-<skenario>.png` tersimpan. |
 
 Contoh keluaran yang bagus:
@@ -256,10 +266,12 @@ Contoh keluaran yang bagus:
 ```
 OK    desktop-main   {...}
 OK    desktop-batas  {...}
+OK    desktop-skor
 OK    hp-main        {...}
 OK    hp-batas       {...}
+OK    hp-skor
 
-Hasil: 4/4 lulus
+Hasil: 6/6 lulus
 ```
 
 Kalau ada yang gagal, keluarannya menyebut nama ceknya, misalnya `GAGAL hp-main ... gagal: bom_air`. Lihat juga screenshot-nya di `tests/out/`.
@@ -321,5 +333,5 @@ Setiap fitur baru **menambah baris tes sendiri** (lihat bagian "Cara menguji" di
 
 ### Keputusan yang menunggu Humam
 
-1. **Fitur pertama** yang di-"gas" (saran: A, papan skor).
+1. **Fitur berikutnya** yang di-"gas": B (tingkat kesulitan), C (suara), D (sekat bakar), E (mode belajar), atau merapikan tampilan HP (peta terasa sempit karena panel atas makan hampir setengah layar).
 2. Untuk fitur B, peta tetap cukup sama per ukuran layar, atau grid dikunci supaya sama di semua perangkat?

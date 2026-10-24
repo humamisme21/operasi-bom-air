@@ -82,6 +82,7 @@ export default function Game() {
               <span><i className="sw peat" />Gambut</span>
               <span><i className="sw water" />Sungai &amp; danau</span>
             </div>
+            <p className="best" id="bestLine" hidden></p>
             <div className="row"><button className="btn big" id="btnStart" type="button">Mulai misi</button><span className="hint">Spasi: jeda · N: peta baru</span></div>
           </section>
     
@@ -95,6 +96,10 @@ export default function Game() {
               <div><dt>Durasi misi</dt><dd id="rTime">0:00</dd></div>
               <div><dt>Kiriman asap</dt><dd id="rHaze">0</dd></div>
             </dl>
+            <section className="board" id="board" hidden>
+              <div className="board-head"><h3>🏆 Rekor kamu</h3><span className="badge" id="newRecord" hidden>✨ Rekor baru!</span></div>
+              <ol id="boardList"></ol>
+            </section>
             <button className="btn big" id="btnAgain" type="button">Misi baru</button>
           </section>
         </div>

@@ -19,7 +19,11 @@ Simulasi kebakaran hutan interaktif bergaya kartun. Sejak Versi 3 (24 Okt 2026),
 - Skor utama: **hektar selamat** (1 petak = 4 ha).
 - Ada **garis batas negara** di tepi kanan. Setiap asap yang melewatinya memunculkan notifikasi: *"Kabar dari tetangga: lho, kok asapnya ke sini lagi?"* 😅
 - **Versi tayang lama:** artifact claude.ai https://claude.ai/artifact/6MzkjEXEYFmvWvKHW5SG6M (Versi 2, satu file). Versi ini **dibekukan**. Kodenya bisa diambil dari commit `8f43200` (`operasi-bom-air/index.html`).
-- **Versi tayang baru:** Vercel. Root Directory proyek di Vercel = `operasi-bom-air`.
+- **Versi tayang baru:** Vercel, https://humam-belajar-operasi-bom-air-aam-c470.vercel.app
+  - Proyek Vercel: `humam-belajar-operasi-bom-air` (tim `aam-c470`), Root Directory = `operasi-bom-air`.
+  - `vercel.json` mengunci `framework: nextjs`. Proyek ini dibuat saat foldernya masih HTML biasa, jadi tanpa file itu Vercel mencari folder `public` dan deploy gagal.
+  - ⚠️ **Proyek Vercel `humam-belajar` (tanpa akhiran) adalah tempat tayang Kebun Amal** (`humam-belajar.vercel.app`, membaca seluruh repo). **Jangan pernah menyarankan menghapusnya.** Wajar kalau setiap PR menampilkan 2 status Vercel.
+  - Deployment Protection aktif, jadi link preview PR hanya bisa dibuka setelah login Vercel. Container Claude Code juga tidak bisa mengakses `*.vercel.app`, sehingga tes `BASE_URL` dijalankan oleh Humam.
 
 ## 3. Aturan main (angka ada di konstanta paling atas `lib/game.js`)
 
@@ -40,6 +44,11 @@ Simulasi kebakaran hutan interaktif bergaya kartun. Sejak Versi 3 (24 Okt 2026),
 - **Bara terbang:** petak yang sudah terbakar ≥2 detik, saat angin > .55, bisa menyalakan petak 2–3 langkah searah angin. Inilah cara api melompati sungai kecil.
 - **Gelombang dipercepat:** kalau semua api padam sebelum jadwal, gelombang berikutnya datang 3 detik kemudian. Game selesai setelah gelombang ke-4 padam.
 - **Bintang di layar akhir:** ≥90% selamat = 3 · ≥75% = 2 · ≥50% = 1.
+- **Papan skor** (Versi 3.1): 5 skor terbaik per perangkat di `localStorage` dengan kunci `bomair.best.v1`. Setiap entri berisi `{ pct, ha, stars, time, date }`.
+  - Urutan: `pct` terbesar dulu. Kalau sama, `time` (detik simulasi) yang lebih kecil menang.
+  - Di layar akhir tampil `#board`. Skor terbaru disorot (`li.now`), dan kalau jadi juara 1 muncul `#newRecord`.
+  - Di kartu briefing tampil `#bestLine`.
+  - Kalau penyimpanan diblokir, papan disembunyikan. Kalau datanya rusak, mulai lagi dari kosong.
 - **Batas negara:** `borderX = cols − max(3, round(cols × .07))`. Asap dihitung saat posisi x-nya melewati `borderX` (flag `s.crossed`). Gelembung notifikasi dibatasi minimal 6 detik sekali, tetapi hitungan `hazeCount` tetap jalan. Totalnya tampil sebagai "Kiriman asap" di layar akhir.
 
 ## 4. Peta kode
@@ -72,7 +81,7 @@ operasi-bom-air/
   5. **`drawTerrain()`:** menggambar medan, pohon, area basah, dan garis batas ke kanvas offscreen `bg`. Hanya digambar ulang kalau `dirty`.
   6. **`render()`:** setiap frame menggambar cahaya api, nyala api, asap, bara, garis angin, cipratan, pesawat, dan teks melayang.
   7. **HUD, state game** (`ready`, `run`, `pause`, `over`), **input**, dan **`frame()`** (loop `requestAnimationFrame`; `speed` 1× atau 2×).
-- **Mode uji:** `?uji=batas` di URL membuat angin bertiup ke Timur dan api muncul tepat di kiri batas negara. Mode ini hanya dipakai tes asap tetangga.
+- **Mode uji:** `?uji=batas` di URL membuat angin bertiup ke Timur dan api muncul tepat di kiri batas negara (tes asap tetangga). Dengan `?uji=` apa pun, tersedia `window.__bomAir.selesai()` untuk langsung mengakhiri misi (tes papan skor).
 - **Kontrol:** klik/tap peta untuk bom air, Spasi untuk jeda, N untuk peta baru, ditambah tombol Jeda, Kecepatan, dan Peta baru.
 
 ## 5. Batasan yang harus dijaga
@@ -108,7 +117,7 @@ BASE_URL=https://xxx.vercel.app npm test   # menguji versi yang sudah di-deploy
 
 Untuk asap tetangga, tes membuka `/?uji=batas` lalu memastikan gelembung `#neighbor` pernah muncul (dipantau pakai `MutationObserver`). Kalau gagal, keluarannya menyebut nama cek yang gagal.
 
-Hasil terakhir (24 Okt, Versi 3 Next.js): 12/12 lulus dalam tiga putaran di build produksi, dan 4/4 di `next dev`.
+Hasil terakhir (24 Okt, Versi 3.1 papan skor): 18/18 lulus dalam tiga putaran di build produksi. Ada 6 skenario per putaran, termasuk `-skor` di desktop dan HP. Tes urutan sudah dibuktikan bisa menangkap bug: kalau urutan sengaja dibalik, tesnya gagal.
 
 Di container Claude Code, Playwright di `package.json` dikunci ke 1.63.0 supaya cocok dengan Chromium bawaan di `/opt/pw-browsers`. Jangan jalankan `playwright install` di sana. Kalau suatu saat versinya tidak cocok, set `PW_CHROMIUM=/opt/pw-browsers/chromium`. Di laptop Humam, jalankan sekali `npx playwright install chromium`.
 
@@ -116,6 +125,6 @@ Di container Claude Code, Playwright di `package.json` dikunci ke 1.63.0 supaya 
 
 - **Suara:** baling-baling, cipratan, dan api. Mulai hanya setelah pemain klik.
 - **Tingkat kesulitan** atau level dengan peta tetap.
-- **Papan skor terbaik** di `localStorage`.
+- ~~**Papan skor terbaik** di `localStorage`.~~ ✅ Selesai 24 Okt (Versi 3.1).
 - **Sekat bakar manual:** klik kanan atau tahan lama untuk membuat parit.
 - **Mode belajar untuk murid** Yayasan: fakta singkat soal karhutla dan gambut di sela gelombang.

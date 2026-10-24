@@ -10,6 +10,7 @@
 // - tidak ada error JavaScript
 // - tidak ada scroll horizontal
 // - asap yang melewati batas negara memunculkan notifikasi tetangga (minimal sekali)
+// - papan skor: tersimpan, urut, maksimal 5, tahan data rusak & penyimpanan diblokir
 // Screenshot disimpan di tests/out/.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -96,6 +97,88 @@ async function run(browser, base, vw, vh, name, borderTest) {
   return !gagal.length;
 }
 
+// Papan skor: misi diakhiri langsung lewat window.__bomAir.selesai() (hanya ada di mode ?uji=...)
+async function runSkor(browser, base, vw, vh, name) {
+  const checks = {}, errs = [];
+  const open = async (pg) => {
+    await pg.goto(base + '/?uji=skor');
+    await pg.waitForFunction(() => window.__bomAir && document.getElementById('total').textContent !== '0');
+  };
+  const finish = async (pg) => {
+    await pg.click(await pg.locator('#btnStart').isVisible() ? '#btnStart' : '#btnAgain');
+    await pg.waitForTimeout(1200);
+    await pg.evaluate(() => window.__bomAir.selesai());
+  };
+  const board = pg => pg.evaluate(() => ({
+    shown: !document.getElementById('board').hidden,
+    rows: document.querySelectorAll('#boardList li').length,
+    now: [...document.querySelectorAll('#boardList li')].findIndex(li => li.classList.contains('now')),
+    rekorBaru: !document.getElementById('newRecord').hidden,
+    pcts: [...document.querySelectorAll('#boardList li span:nth-child(2)')].map(s => parseInt(s.textContent)),
+  }));
+
+  const pg = await browser.newPage({ viewport: { width: vw, height: vh } });
+  pg.on('pageerror', e => errs.push(String(e)));
+  await open(pg);
+  await pg.evaluate(() => localStorage.removeItem('bomair.best.v1'));
+  await open(pg);
+  checks.belum_ada_rekor = await pg.locator('#bestLine').isHidden();
+  // 1) misi pertama: langsung jadi rekor baru
+  await finish(pg);
+  let b = await board(pg);
+  checks.skor_pertama = b.shown && b.rows === 1 && b.now === 0 && b.rekorBaru;
+  // 2) misi kedua: daftar jadi 2 baris dan tetap urut
+  await finish(pg);
+  b = await board(pg);
+  checks.skor_kedua = b.rows === 2 && b.now >= 0 && b.pcts[0] >= b.pcts[1];
+  // 3) setelah refresh, rekor masih ada dan muncul di kartu briefing
+  await open(pg);
+  checks.rekor_tersimpan = await pg.locator('#bestLine').isVisible() && /Rekor terbaikmu: \d+%/.test(await pg.locator('#bestLine').textContent());
+  // 4) urutan: persen terbesar dulu, kalau sama yang lebih cepat dulu; yang terbawah tergeser keluar.
+  //    Rekor isian selesai di detik 0, jadi skor misi tes (±1 detik) selalu kalah cepat kalau persennya sama.
+  const seed = [80, 95, 100, 85, 90];
+  await pg.evaluate(seed => localStorage.setItem('bomair.best.v1', JSON.stringify(
+    seed.map(pct => ({ pct, ha: pct * 10, stars: 2, time: 0, date: Date.now() })))), seed);
+  await open(pg);
+  await finish(pg);
+  b = await board(pg);
+  const mine = parseInt((await pg.locator('#endText').textContent()).match(/\((\d+)%\)/)[1]);
+  const rank = seed.filter(p => p >= mine).length;
+  const expect = [...seed].sort((x, y) => y - x);
+  expect.splice(rank, 0, mine);
+  checks.urutan = b.rows === 5 && b.pcts.join() === expect.slice(0, 5).join() && b.now === (rank < 5 ? rank : -1) && !b.rekorBaru;
+  // 5) papan sudah penuh rekor 100% yang lebih cepat: skor baru tidak masuk, maksimal 5 baris
+  await pg.evaluate(() => localStorage.setItem('bomair.best.v1', JSON.stringify(
+    Array.from({ length: 5 }, (_, k) => ({ pct: 100, ha: 9999, stars: 3, time: 0, date: Date.now() - k * 864e5 })))));
+  await open(pg);
+  await finish(pg);
+  b = await board(pg);
+  checks.maksimal_5 = b.rows === 5 && b.now === -1 && !b.rekorBaru;
+  mkdirSync(OUT, { recursive: true });
+  await pg.screenshot({ path: path.join(OUT, `${name}.png`) });
+  // 6) data rusak di penyimpanan tidak bikin error
+  await pg.evaluate(() => localStorage.setItem('bomair.best.v1', '{rusak'));
+  await open(pg);
+  await finish(pg);
+  b = await board(pg);
+  checks.data_rusak_aman = b.rows === 1 && b.now === 0;
+  await pg.close();
+
+  // 7) penyimpanan diblokir (mode privat): papan disembunyikan, game tetap jalan
+  const pv = await browser.newPage({ viewport: { width: vw, height: vh } });
+  pv.on('pageerror', e => errs.push(String(e)));
+  await pv.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('diblokir', 'SecurityError'); } }));
+  await open(pv);
+  await finish(pv);
+  checks.tanpa_penyimpanan = await pv.locator('#endCard').isVisible() && await pv.locator('#board').isHidden();
+  await pv.close();
+
+  checks.tanpa_error = errs.length === 0;
+  const gagal = Object.keys(checks).filter(k => !checks[k]);
+  console.log(gagal.length ? 'GAGAL' : 'OK   ', name.padEnd(14), gagal.length ? 'gagal: ' + gagal.join(', ') : '', errs.join(' | '));
+  return !gagal.length;
+}
+
 let server = null;
 const base = process.env.BASE_URL ? process.env.BASE_URL.replace(/\/$/, '') : (server = await startServer()).url;
 console.log('Menguji', base, ULANG > 1 ? `(${ULANG} putaran)` : '');
@@ -108,6 +191,7 @@ try {
     for (const [vw, vh, tag] of [[1280, 800, 'desktop'], [390, 780, 'hp']]) {
       results.push(await run(browser, base, vw, vh, `${tag}-main`, false));
       results.push(await run(browser, base, vw, vh, `${tag}-batas`, true));
+      results.push(await runSkor(browser, base, vw, vh, `${tag}-skor`));
     }
   }
 } finally {
