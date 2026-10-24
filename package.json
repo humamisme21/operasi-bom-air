@@ -1,0 +1,20 @@
+{
+  "name": "operasi-bom-air",
+  "version": "3.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node tests/smoke.mjs",
+    "test:ketat": "node tests/smoke.mjs --ulang 3"
+  },
+  "dependencies": {
+    "next": "16.4.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

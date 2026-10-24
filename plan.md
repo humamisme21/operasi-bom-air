@@ -3,8 +3,8 @@
 > Disusun 24 Oktober 2026. Dasarnya kode Versi 2 di artifact claude.ai
 > (https://claude.ai/artifact/6MzkjEXEYFmvWvKHW5SG6M).
 >
-> **Status:** semua fitur di sini masih **usulan**. Belum ada yang dikerjakan.
-> Satu fitur baru dimulai setelah Humam bilang **"gas"**.
+> **Status:** game sudah dipindah ke **Next.js** (Versi 3) supaya bisa di-deploy ke **Vercel**.
+> Fitur A–E masih **usulan**, dan satu fitur baru dimulai setelah Humam bilang **"gas"**.
 
 ---
 
@@ -15,7 +15,7 @@
 3. [Rencana per fitur](#3-rencana-per-fitur)
 4. [Cara menguji](#4-cara-menguji)
 5. [Checklist sebelum buka PR](#5-checklist-sebelum-buka-pr)
-6. [Publish ulang ke artifact](#6-publish-ulang-ke-artifact)
+6. [Deploy ke Vercel](#6-deploy-ke-vercel)
 
 ---
 
@@ -25,9 +25,11 @@
 |---|---|---|
 | 1.1 | Repo: `humamisme21/humam-belajar`, folder `operasi-bom-air/`. | ✅ Sudah ada |
 | 1.2 | Repo tersambung ke sesi Claude, jadi Claude bisa membuat branch dan membuka PR. | ✅ 24 Okt |
-| 1.3 | `index.html` (905 baris) dan `tests/smoke.py` sudah ada di repo. `tests/out/` sudah masuk `.gitignore`. | ✅ Sudah ada |
+| 1.3 | `index.html` (905 baris) dan `tests/smoke.py` sudah ada di repo. `tests/out/` sudah masuk `.gitignore`. | ✅ Sudah ada (lalu diganti di 1.6) |
 | 1.4 | Uji pembanding pada `main` **sebelum mengubah apa pun**. | ✅ 24 Okt, hasilnya di bawah |
 | 1.5 | Perbaiki tes yang kadang gagal (*flaky*) di `hp-batas`, sekalian tambah 3 cek dasar. | ✅ 24 Okt, 12/12 dalam 3 putaran |
+| 1.6 | **Pindah ke Next.js** untuk Vercel. Logika game dipindah apa adanya ke `lib/game.js`, tampilan ke `components/Game.jsx`, dan tes ke `tests/smoke.mjs` (Node). | ✅ 24 Okt, 12/12 dalam 3 putaran |
+| 1.7 | Sambungkan repo ke Vercel (lihat [bagian 6](#6-deploy-ke-vercel)). | ⏳ Humam |
 
 **Hasil uji pembanding (24 Okt, `main` @ `8f43200`):**
 
@@ -38,7 +40,7 @@
 
 **Perbaikan tes (1.5, sudah dikerjakan):** tes sekarang dianggap lulus kalau gelembung **pernah** muncul setidaknya sekali. Kelas `show` dipantau sejak awal pakai `MutationObserver` di halaman uji, dan file game tidak diubah. Sekalian ditambahkan cek untuk tombol "Mulai misi", bom air yang mengurangi tangki, dan isi ulang tangki (lihat [bagian 4.2](#42-tes-otomatis-smoke-test)).
 
-**Catatan lingkungan:** di container Claude Code, versi Playwright dari `pip` bisa tidak cocok dengan Chromium bawaan. Kalau muncul pesan *"Executable doesn't exist"*, jangan jalankan `playwright install`. Luncurkan dengan `executable_path='/opt/pw-browsers/chromium'`. Di laptop Humam sendiri, cukup jalankan `playwright install chromium` sekali.
+**Catatan lingkungan:** di container Claude Code, Playwright dikunci ke versi 1.63.0 di `package.json` supaya cocok dengan Chromium bawaan. Jangan jalankan `playwright install` di sana. Kalau versinya suatu saat tidak cocok, set `PW_CHROMIUM=/opt/pw-browsers/chromium`. Di laptop Humam, cukup jalankan `npx playwright install chromium` sekali.
 
 ---
 
@@ -57,7 +59,7 @@ Alur ini dipakai untuk **setiap** fitur, supaya kerjanya rapi dan Humam selalu p
 5. **Uji** dengan cek sintaks, smoke test, dan checklist manual (bagian 4).
 6. **Buka PR** berisi ringkasan perubahan, screenshot desktop dan HP, serta hasil tes.
 7. **Humam klik Merge.** Claude tidak pernah merge sendiri.
-8. **Publish** ke artifact kalau Humam mau versi tayangnya ikut diperbarui (bagian 6).
+8. **Deploy otomatis.** Vercel membuat *preview* untuk setiap PR, lalu meng-update versi tayang setelah di-merge (bagian 6).
 
 ---
 
@@ -127,7 +129,7 @@ Urutan yang disarankan: dari yang **paling kecil dan paling aman** ke yang palin
 **Tujuan:** ada bunyi baling-baling saat pesawat lewat, cipratan saat bom air jatuh, dan gemeretak api yang makin keras kalau api makin banyak.
 
 **Langkah pengerjaan:**
-1. Pakai **Web Audio API** bawaan browser untuk membuat bunyi secara sintetis. Tidak ada file audio dan tidak ada dependency, jadi tetap satu file.
+1. Pakai **Web Audio API** bawaan browser untuk membuat bunyi secara sintetis. Tidak ada file audio dan tidak ada dependency tambahan.
 2. Buat `AudioContext` **hanya setelah klik pertama** (di `start()` atau `pointerdown`), karena browser memang melarang suara otomatis.
 3. Bunyi yang dibuat:
    - **Baling-baling:** osilator nada rendah dengan modulasi cepat, volumenya naik-turun mengikuti `planes`.
@@ -191,45 +193,91 @@ Urutan yang disarankan: dari yang **paling kecil dan paling aman** ke yang palin
 
 ## 4. Cara menguji
 
-### 4.1 Cek sintaks (paling cepat, ±1 detik)
+Semua perintah dijalankan dari folder `operasi-bom-air/`.
+
+### 4.0 Persiapan di laptop (sekali saja)
+
+1. Pasang **Node.js 22** (LTS) dari https://nodejs.org. Cek dengan `node -v`.
+2. Ambil kode terbaru:
+   ```bash
+   git clone https://github.com/humamisme21/humam-belajar.git   # kalau belum pernah
+   cd humam-belajar && git pull                                   # kalau sudah ada
+   cd operasi-bom-air
+   ```
+3. Pasang library dan browser untuk tes:
+   ```bash
+   npm install
+   npx playwright install chromium
+   ```
+
+### 4.1 Main sendiri (mode pengembangan)
 
 ```bash
-sed -n '/<script>/,/<\/script>/p' index.html | sed '1d;$d' > /tmp/game.js && node --check /tmp/game.js
+npm run dev
 ```
 
-Kalau tidak ada keluaran sama sekali, artinya **aman**. Kalau ada pesan error, baris yang disebut di situ adalah baris di dalam `<script>`.
+Buka http://localhost:3000. Setiap kali kode diubah lalu disimpan, halaman refresh sendiri. Matikan dengan `Ctrl + C`.
 
-### 4.2 Tes otomatis (smoke test)
+> Ada ikon bulat "N" kecil di pojok kiri bawah? Itu penanda mode pengembangan Next.js, dan tidak muncul di Vercel.
+
+**Coba di HP lewat Wi-Fi yang sama:** jalankan `npm run dev -- -H 0.0.0.0`, lalu buka `http://<IP-laptop>:3000` di HP.
+
+### 4.2 Build (sama seperti yang dilakukan Vercel)
 
 ```bash
-pip install playwright --break-system-packages   # sekali saja
-python3 tests/smoke.py
+npm run build
 ```
 
-Jalankan dari folder `operasi-bom-air/`.
+Kalau berakhir dengan daftar route (`○ /`) tanpa tulisan `Error`, berarti **aman**. Kalau di sini gagal, di Vercel pasti juga gagal.
 
-`tests/smoke.py` membuka game di **desktop (1280×800)** dan **HP (390×780)**. Di tiap ukuran ada 2 skenario: main biasa (`-main`) dan uji asap tetangga (`-batas`). Totalnya 4 skenario per putaran.
+### 4.3 Tes otomatis (smoke test)
+
+```bash
+npm test             # 1 putaran (butuh npm run build dulu)
+npm run test:ketat   # 3 putaran, wajib sebelum buka PR
+```
+
+Tes menyalakan server lokal dari hasil build, lalu membuka game di **desktop (1280×800)** dan **HP (390×780)**. Di tiap ukuran ada 2 skenario: main biasa (`-main`) dan uji asap tetangga (`-batas`, membuka `/?uji=batas`). Totalnya 4 skenario per putaran.
 
 | # | Yang dicek | Nama di keluaran | Lulus kalau |
 |---|---|---|---|
-| 1 | Mulai misi | `mulai` | Klik "Mulai misi" menyembunyikan `#overlay`. |
-| 2 | Tangki penuh di awal | `tangki_penuh` | Teks tangki `3/3`. *(hanya `-main`)* |
-| 3 | Bom air | `bom_air` | Klik peta mengubah teks tangki menjadi `2/3` dalam 1 detik. *(hanya `-main`)* |
-| 4 | Tangki terisi ulang | `isi_ulang` | Tangki kembali `3/3` dalam 4 detik pada kecepatan 1×. *(hanya `-main`)* |
-| 5 | Tidak ada error | `tanpa_error` | Tidak ada `pageerror` selama main (lalu 4 bom air lagi di kecepatan 2×). |
-| 6 | Tanpa scroll samping | `tanpa_scroll_samping` | `scrollWidth <= innerWidth`. |
-| 7 | Asap tetangga | `asap_tetangga` | Pada salinan uji (api di kiri batas, angin ke Timur), gelembung `#neighbor` **pernah** muncul minimal sekali. Dipantau pakai `MutationObserver`. *(hanya `-batas`)* |
-| 8 | Screenshot | — | `tests/out/<ukuran>-<skenario>.png` tersimpan. |
+| 1 | Game jalan sekali saja | `tetes_tangki` | Ada tepat 3 ikon tetes tangki. Kalau 6, berarti game jalan dobel. |
+| 2 | Mulai misi | `mulai` | Klik "Mulai misi" menyembunyikan `#overlay`. |
+| 3 | Tangki penuh di awal | `tangki_penuh` | Teks tangki `3/3`. *(hanya `-main`)* |
+| 4 | Bom air | `bom_air` | Klik peta mengubah teks tangki menjadi `2/3` dalam 1 detik. *(hanya `-main`)* |
+| 5 | Tangki terisi ulang | `isi_ulang` | Tangki kembali `3/3` dalam 4 detik pada kecepatan 1×. *(hanya `-main`)* |
+| 6 | Tidak ada error | `tanpa_error` | Tidak ada `pageerror` selama main (lalu 4 bom air lagi di kecepatan 2×). |
+| 7 | Tanpa scroll samping | `tanpa_scroll_samping` | `scrollWidth <= innerWidth`. |
+| 8 | Asap tetangga | `asap_tetangga` | Gelembung `#neighbor` **pernah** muncul minimal sekali, dipantau pakai `MutationObserver`. *(hanya `-batas`)* |
+| 9 | Screenshot | — | `tests/out/<ukuran>-<skenario>.png` tersimpan. |
 
-Kalau ada skenario yang gagal, keluarannya menyebut nama cek yang gagal, misalnya `GAGAL hp-main ... gagal: bom_air`.
+Contoh keluaran yang bagus:
+
+```
+OK    desktop-main   {...}
+OK    desktop-batas  {...}
+OK    hp-main        {...}
+OK    hp-batas       {...}
+
+Hasil: 4/4 lulus
+```
+
+Kalau ada yang gagal, keluarannya menyebut nama ceknya, misalnya `GAGAL hp-main ... gagal: bom_air`. Lihat juga screenshot-nya di `tests/out/`.
+
+**Menguji versi yang sudah di-deploy** (preview PR atau versi tayang):
+
+```bash
+BASE_URL=https://alamat-dari-vercel.vercel.app npm test
+```
+
+Di Windows PowerShell: `$env:BASE_URL="https://..."; npm test`
 
 Setiap fitur baru **menambah baris tes sendiri** (lihat bagian "Cara menguji" di tiap fitur).
-Tes dijalankan **tiga putaran** supaya hasil yang kadang lulus kadang gagal karena faktor acak bisa ketahuan.
 
-### 4.3 Checklist manual (Humam, ±5 menit)
+### 4.4 Checklist manual (Humam, ±5 menit)
 
 - [ ] Main satu misi penuh di laptop sampai layar akhir.
-- [ ] Main di HP sungguhan, cukup sampai gelombang 2.
+- [ ] Main di HP sungguhan (link preview Vercel atau lewat Wi-Fi), cukup sampai gelombang 2.
 - [ ] Tombol Jeda, Kecepatan 2×, Peta baru, Spasi, dan N berfungsi.
 - [ ] Aktifkan "kurangi gerakan" di pengaturan HP atau laptop, lalu pastikan api tidak berkedip berlebihan.
 - [ ] Semua teks baru berbahasa Indonesia dan tidak ada yang terpotong.
@@ -238,24 +286,36 @@ Tes dijalankan **tiga putaran** supaya hasil yang kadang lulus kadang gagal kare
 
 ## 5. Checklist sebelum buka PR
 
-- [ ] Masih **satu file** `index.html`, tanpa build dan tanpa framework.
-- [ ] Tidak ada tag `<html>`, `<head>`, atau `<body>`.
+- [ ] Logika game tetap di `lib/game.js`, tanpa library baru yang belum di-"gas".
+- [ ] Listener atau timer baru ikut dibersihkan (pakai `on`, atau masuk ke fungsi pembersih).
+- [ ] Akses `window`, `document`, atau `localStorage` hanya di dalam `startGame()` atau `useEffect`.
 - [ ] Tidak ada `alert()` atau `confirm()`.
-- [ ] Script eksternal (kalau ada) hanya dari cdnjs, jsdelivr, atau unpkg, dengan versi dikunci. Font hanya dari Google Fonts.
 - [ ] Input pakai `pointerdown`.
 - [ ] Semua akses `localStorage` dibungkus `try/catch`.
 - [ ] `prefers-reduced-motion` dihormati.
-- [ ] Cek sintaks ✅, smoke test 2 putaran ✅, screenshot terlampir di PR.
-- [ ] Tabel aturan main di `CLAUDE.md` atau brief diperbarui kalau ada angka yang berubah.
+- [ ] `npm run build` ✅, `npm run test:ketat` ✅, screenshot terlampir di PR.
+- [ ] Tabel aturan main di `CLAUDE.md` diperbarui kalau ada angka yang berubah.
 
 ---
 
-## 6. Publish ulang ke artifact
+## 6. Deploy ke Vercel
 
-1. Setelah PR di-merge, ambil `index.html` dari `main`.
-2. Publish ke URL artifact yang sama supaya tautannya tidak berubah.
-3. Buka tautannya di HP dan laptop, lalu main sebentar untuk memastikan versi tayang sudah ter-update.
-4. Catat nomor versinya, misalnya "Versi 3 — papan skor", di brief.
+**Pemasangan pertama (sekali saja, oleh Humam):**
+
+1. Masuk ke https://vercel.com pakai akun GitHub.
+2. **Add New → Project**, lalu pilih repo `humamisme21/humam-belajar` dan klik **Import**.
+3. Di **Root Directory**, klik **Edit** dan pilih folder `operasi-bom-air`. Ini penting karena repo ini juga berisi `kebun-amal`.
+4. Framework Preset otomatis terdeteksi sebagai **Next.js**. Pengaturan lain biarkan bawaan.
+5. Klik **Deploy**. Tunggu ±1 menit sampai muncul alamat seperti `operasi-bom-air-xxx.vercel.app`.
+6. Kabari Claude alamatnya, supaya bisa dicatat di `CLAUDE.md` dan dipakai untuk tes `BASE_URL`.
+
+**Setelah tersambung, semuanya otomatis:**
+
+- Setiap PR mendapat **link preview** sendiri di kolom komentar PR. Link itu bisa langsung dicoba di HP sebelum di-merge.
+- Setelah PR di-merge ke `main`, versi tayang otomatis ter-update.
+- Kalau ada yang rusak, buka **Deployments** di Vercel, pilih deploy sebelumnya, lalu klik **Promote to Production** untuk kembali ke versi lama.
+
+**Artifact claude.ai lama (Versi 2)** dibekukan. Artifact tidak bisa menjalankan Next.js, jadi versi itu tidak diperbarui lagi.
 
 ---
 
