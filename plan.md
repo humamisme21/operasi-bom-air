@@ -27,7 +27,7 @@
 | 1.2 | Repo tersambung ke sesi Claude, jadi Claude bisa membuat branch dan membuka PR. | ✅ 24 Okt |
 | 1.3 | `index.html` (905 baris) dan `tests/smoke.py` sudah ada di repo. `tests/out/` sudah masuk `.gitignore`. | ✅ Sudah ada |
 | 1.4 | Uji pembanding pada `main` **sebelum mengubah apa pun**. | ✅ 24 Okt, hasilnya di bawah |
-| 1.5 | Perbaiki tes yang kadang gagal (*flaky*) di `hp-batas`. | ⏳ Usulan, lihat di bawah |
+| 1.5 | Perbaiki tes yang kadang gagal (*flaky*) di `hp-batas`, sekalian tambah 3 cek dasar. | ✅ 24 Okt, 12/12 dalam 3 putaran |
 
 **Hasil uji pembanding (24 Okt, `main` @ `8f43200`):**
 
@@ -36,7 +36,7 @@
 
 **Kenapa `hp-batas` sempat gagal?** Gamenya **tidak rusak**. Asap sudah 34 kali menyeberang batas dan tercatat di `hazeCount`, tapi pas tes mengecek, gelembung `#neighbor` kebetulan sedang tersembunyi. Gelembung itu hilang sendiri setelah 3,4 detik dan baru boleh muncul lagi setelah 6 detik, jadi tes yang cuma mengecek kelas `show` di satu momen bisa kena sial.
 
-**Usulan perbaikan tes (1.5):** tes dianggap lulus kalau `hazeCount > 0` **dan** gelembung pernah muncul setidaknya sekali. Caranya, kelas `show` dipantau sejak awal pakai `MutationObserver` di halaman uji. File game tidak perlu diubah.
+**Perbaikan tes (1.5, sudah dikerjakan):** tes sekarang dianggap lulus kalau gelembung **pernah** muncul setidaknya sekali. Kelas `show` dipantau sejak awal pakai `MutationObserver` di halaman uji, dan file game tidak diubah. Sekalian ditambahkan cek untuk tombol "Mulai misi", bom air yang mengurangi tangki, dan isi ulang tangki (lihat [bagian 4.2](#42-tes-otomatis-smoke-test)).
 
 **Catatan lingkungan:** di container Claude Code, versi Playwright dari `pip` bisa tidak cocok dengan Chromium bawaan. Kalau muncul pesan *"Executable doesn't exist"*, jangan jalankan `playwright install`. Luncurkan dengan `executable_path='/opt/pw-browsers/chromium'`. Di laptop Humam sendiri, cukup jalankan `playwright install chromium` sekali.
 
@@ -210,25 +210,21 @@ Jalankan dari folder `operasi-bom-air/`.
 
 `tests/smoke.py` membuka game di **desktop (1280×800)** dan **HP (390×780)**. Di tiap ukuran ada 2 skenario: main biasa (`-main`) dan uji asap tetangga (`-batas`). Totalnya 4 skenario per putaran.
 
-**Yang sudah dicek sekarang:**
+| # | Yang dicek | Nama di keluaran | Lulus kalau |
+|---|---|---|---|
+| 1 | Mulai misi | `mulai` | Klik "Mulai misi" menyembunyikan `#overlay`. |
+| 2 | Tangki penuh di awal | `tangki_penuh` | Teks tangki `3/3`. *(hanya `-main`)* |
+| 3 | Bom air | `bom_air` | Klik peta mengubah teks tangki menjadi `2/3` dalam 1 detik. *(hanya `-main`)* |
+| 4 | Tangki terisi ulang | `isi_ulang` | Tangki kembali `3/3` dalam 4 detik pada kecepatan 1×. *(hanya `-main`)* |
+| 5 | Tidak ada error | `tanpa_error` | Tidak ada `pageerror` selama main (lalu 4 bom air lagi di kecepatan 2×). |
+| 6 | Tanpa scroll samping | `tanpa_scroll_samping` | `scrollWidth <= innerWidth`. |
+| 7 | Asap tetangga | `asap_tetangga` | Pada salinan uji (api di kiri batas, angin ke Timur), gelembung `#neighbor` **pernah** muncul minimal sekali. Dipantau pakai `MutationObserver`. *(hanya `-batas`)* |
+| 8 | Screenshot | — | `tests/out/<ukuran>-<skenario>.png` tersimpan. |
 
-| # | Yang dicek | Lulus kalau |
-|---|---|---|
-| 1 | Tidak ada error | Tidak ada `pageerror` selama main (4 bom air, kecepatan 2×). |
-| 2 | Tanpa scroll samping | `scrollWidth <= innerWidth`. |
-| 3 | Asap tetangga | Pada salinan uji (api di kiri batas, angin ke Timur), `#neighbor` sedang tampil. *(Ini yang flaky, lihat 1.5.)* |
-| 4 | Screenshot | `tests/out/<ukuran>-<skenario>.png` tersimpan. |
-
-**Usulan tambahan tes dasar** (dikerjakan bersama perbaikan 1.5):
-
-| # | Yang dicek | Lulus kalau |
-|---|---|---|
-| 5 | Mulai misi | Klik "Mulai misi" menyembunyikan `#overlay`. |
-| 6 | Bom air | Klik peta mengubah teks tangki dari `3/3` menjadi `2/3`. |
-| 7 | Tangki terisi ulang | Setelah ±3 detik, tangki kembali `3/3`. |
+Kalau ada skenario yang gagal, keluarannya menyebut nama cek yang gagal, misalnya `GAGAL hp-main ... gagal: bom_air`.
 
 Setiap fitur baru **menambah baris tes sendiri** (lihat bagian "Cara menguji" di tiap fitur).
-Tes dijalankan **dua putaran** supaya hasil yang kadang lulus kadang gagal karena faktor acak bisa ketahuan.
+Tes dijalankan **tiga putaran** supaya hasil yang kadang lulus kadang gagal karena faktor acak bisa ketahuan.
 
 ### 4.3 Checklist manual (Humam, ±5 menit)
 
@@ -265,6 +261,5 @@ Tes dijalankan **dua putaran** supaya hasil yang kadang lulus kadang gagal karen
 
 ### Keputusan yang menunggu Humam
 
-1. Perbaikan tes flaky (1.5): mau dikerjakan duluan? (Saran: ya, cuma sebentar.)
-2. **Fitur pertama** yang di-"gas" (saran: A, papan skor).
-3. Untuk fitur B, peta tetap cukup sama per ukuran layar, atau grid dikunci supaya sama di semua perangkat?
+1. **Fitur pertama** yang di-"gas" (saran: A, papan skor).
+2. Untuk fitur B, peta tetap cukup sama per ukuran layar, atau grid dikunci supaya sama di semua perangkat?

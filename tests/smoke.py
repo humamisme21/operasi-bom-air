@@ -2,9 +2,11 @@
 
 Jalankan dari folder operasi-bom-air:  python3 tests/smoke.py
 Memainkan game di ukuran desktop & HP, melempar bom air, lalu mengecek:
+- tombol "Mulai misi" menutup kartu briefing
+- bom air mengurangi tangki 3/3 -> 2/3, lalu tangki terisi ulang
 - tidak ada error JavaScript
 - tidak ada scroll horizontal
-- asap yang melewati batas negara memunculkan notifikasi tetangga
+- asap yang melewati batas negara memunculkan notifikasi tetangga (minimal sekali)
 Screenshot disimpan di tests/out/.
 """
 import asyncio, pathlib, sys
@@ -29,9 +31,29 @@ async def run(b, vw, vh, name, border_test):
     pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.set_content(page_html(border_test))
     await pg.wait_for_timeout(800)
+    # catat kalau gelembung tetangga PERNAH muncul (gelembung hilang sendiri setelah 3,4 dtk)
+    await pg.evaluate("""() => {
+        const el = document.getElementById('neighbor');
+        window.__neighborShown = 0;
+        new MutationObserver(() => { if (el.classList.contains('show')) window.__neighborShown++; })
+            .observe(el, { attributes: true, attributeFilter: ['class'] });
+    }""")
+    async def tank_is(txt, ms):  # teks tangki baru diperbarui di frame animasi berikutnya
+        try:
+            await pg.wait_for_function("t => document.getElementById('tankTxt').textContent === t", arg=txt, timeout=ms)
+            return True
+        except Exception:
+            return False
+    checks = {}
     await pg.click('#btnStart')
-    await pg.click('#btnSpeed')
+    checks['mulai'] = await pg.locator('#overlay').is_hidden()
     box = await pg.locator('#map').bounding_box()
+    if not border_test:
+        checks['tangki_penuh'] = await tank_is('3/3', 1000)
+        await pg.mouse.click(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.5)
+        checks['bom_air'] = await tank_is('2/3', 1000)
+        checks['isi_ulang'] = await tank_is('3/3', 4000)  # isi ulang 2,6 dtk pada kecepatan 1×
+    await pg.click('#btnSpeed')
     if not border_test:
         for k in range(4):
             await pg.mouse.click(box['x'] + box['width'] * (0.3 + 0.1 * k), box['y'] + box['height'] * 0.5)
@@ -42,11 +64,16 @@ async def run(b, vw, vh, name, border_test):
     info = await pg.evaluate("""({
         saved: document.getElementById('saved').textContent,
         haze: document.getElementById('hazeTxt').textContent,
-        neighbor: document.getElementById('neighbor').classList.contains('show'),
+        neighbor: window.__neighborShown,
         overflow: document.documentElement.scrollWidth > innerWidth
     })""")
-    ok = not errs and not info['overflow'] and (info['neighbor'] or not border_test)
-    print(('OK  ' if ok else 'GAGAL'), name, info, errs)
+    checks['tanpa_error'] = not errs
+    checks['tanpa_scroll_samping'] = not info['overflow']
+    if border_test:
+        checks['asap_tetangga'] = info['neighbor'] > 0
+    ok = all(checks.values())
+    gagal = [k for k, v in checks.items() if not v]
+    print(('OK  ' if ok else 'GAGAL'), name, info, ('gagal: ' + ', '.join(gagal)) if gagal else '', errs or '')
     await pg.close()
     return ok
 

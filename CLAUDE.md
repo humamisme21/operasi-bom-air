@@ -77,7 +77,9 @@ pip install playwright --break-system-packages   # sekali saja
 python3 tests/smoke.py                            # main otomatis di ukuran desktop & HP
 ```
 
-`tests/smoke.py` memainkan game di ukuran desktop dan HP, lalu menyimpan screenshot ke `tests/out/`. Untuk menguji asap tetangga, skrip membuat salinan uji yang menaruh api tepat di sebelah kiri batas dengan angin ke Timur. Hasil terakhir (24 Okt): 8/8 lulus dalam dua putaran, tanpa error, notifikasi muncul, tidak ada scroll horizontal. Kalau Google Fonts tidak bisa diakses, tes tetap jalan dengan font cadangan.
+`tests/smoke.py` memainkan game di ukuran desktop dan HP, lalu menyimpan screenshot ke `tests/out/`. Yang dicek: tombol mulai, tangki berkurang lalu terisi ulang, tidak ada error, dan tidak ada scroll horizontal. Untuk menguji asap tetangga, skrip membuat salinan uji yang menaruh api tepat di sebelah kiri batas dengan angin ke Timur, lalu memastikan gelembung `#neighbor` pernah muncul (dipantau pakai `MutationObserver`). Kalau gagal, keluarannya menyebut nama cek yang gagal. Hasil terakhir (24 Okt): 12/12 lulus dalam tiga putaran. Kalau Google Fonts tidak bisa diakses, tes tetap jalan dengan font cadangan.
+
+Di container Claude Code, versi Playwright dari `pip` bisa tidak cocok dengan Chromium bawaan (*"Executable doesn't exist"*). Jangan jalankan `playwright install`. Luncurkan dengan `executable_path='/opt/pw-browsers/chromium'`.
 
 ## 7. Ide lanjutan (BELUM disetujui, tunggu "gas" dari Humam)
 
