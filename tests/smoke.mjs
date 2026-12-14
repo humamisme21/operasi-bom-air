@@ -1,8 +1,8 @@
 // Uji asap (smoke test) Operasi Bom Air.
 //
-//   npm run build && npm test        -> menyalakan server lokal sendiri, lalu menguji
+//   npm run build && npm test        -> menyajikan folder out/ (persis yang tayang di Cloudflare), lalu menguji
 //   npm run test:ketat               -> sama, tapi diulang 3 putaran
-//   BASE_URL=https://xxx.vercel.app npm test   -> menguji versi yang sudah di-deploy
+//   BASE_URL=https://operasi-bom-air.honesthumam.workers.dev npm test   -> menguji versi yang sudah tayang
 //
 // Memainkan game di ukuran desktop & HP, melempar bom air, lalu mengecek:
 // - tombol "Mulai misi" menutup kartu briefing
@@ -12,8 +12,8 @@
 // - asap yang melewati batas negara memunculkan notifikasi tetangga (minimal sekali)
 // - papan skor: tersimpan, urut, maksimal 5, tahan data rusak & penyimpanan diblokir
 // Screenshot disimpan di tests/out/.
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -23,22 +23,26 @@ const OUT = path.join(ROOT, 'tests', 'out');
 const PORT = 3123;
 const ulangIdx = process.argv.indexOf('--ulang');
 const ULANG = ulangIdx > 0 ? Number(process.argv[ulangIdx + 1]) || 1 : 1;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// Server statis kecil untuk folder out/, meniru Cloudflare: /x dicari sebagai x, x.html, atau x/index.html
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain', '.woff2': 'font/woff2' };
 async function startServer() {
-  if (!existsSync(path.join(ROOT, '.next', 'BUILD_ID'))) {
+  const dir = path.join(ROOT, 'out');
+  if (!existsSync(path.join(dir, 'index.html'))) {
     console.error('Belum ada hasil build. Jalankan dulu: npm run build');
     process.exit(1);
   }
-  const srv = spawn(process.execPath, [path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-p', String(PORT)],
-    { cwd: ROOT, stdio: 'ignore', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' } });
-  const url = `http://localhost:${PORT}`;
-  for (let k = 0; k < 60; k++) {
-    try { if ((await fetch(url)).ok) return { url, srv }; } catch {}
-    await sleep(500);
-  }
-  srv.kill();
-  throw new Error('Server lokal tidak mau menyala di port ' + PORT);
+  const find = p => [p, p + '.html', path.join(p, 'index.html')].find(f => f.startsWith(dir) && existsSync(f) && statSync(f).isFile());
+  const srv = createServer((req, res) => {
+    const file = find(path.join(dir, decodeURIComponent(new URL(req.url, 'http://x').pathname)));
+    const status = file ? 200 : 404;
+    const body = readFileSync(file || path.join(dir, '404.html'));
+    res.writeHead(status, { 'content-type': TYPES[path.extname(file || '.html')] || 'application/octet-stream' });
+    res.end(body);
+  });
+  await new Promise(r => srv.listen(PORT, r));
+  return { url: `http://localhost:${PORT}`, srv };
 }
 
 async function run(browser, base, vw, vh, name, borderTest) {
@@ -196,7 +200,7 @@ try {
   }
 } finally {
   await browser.close();
-  server?.srv.kill();
+  server?.srv.close();
 }
 const lulus = results.filter(Boolean).length;
 console.log(`\nHasil: ${lulus}/${results.length} lulus`);
