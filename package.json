@@ -1,20 +1,22 @@
 {
   "name": "operasi-bom-air",
-  "version": "3.0.0",
+  "version": "3.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "preview": "wrangler dev",
+    "deploy": "wrangler deploy",
     "test": "node tests/smoke.mjs",
     "test:ketat": "node tests/smoke.mjs --ulang 3"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "playwright": "1.63.0"
+    "playwright": "1.63.0",
+    "wrangler": "4.173.1"
   }
 }

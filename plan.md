@@ -3,7 +3,8 @@
 > Disusun 24 Oktober 2026. Dasarnya kode Versi 2 di artifact claude.ai
 > (https://claude.ai/artifact/6MzkjEXEYFmvWvKHW5SG6M).
 >
-> **Status:** game sudah dipindah ke **Next.js** (Versi 3) supaya bisa di-deploy ke **Vercel**.
+> **Status:** game sudah dipindah ke **Next.js** (Versi 3) dan sejak 14 Des tayang di **Cloudflare**
+> (https://operasi-bom-air.honesthumam.workers.dev) dari repo sendiri `humamisme21/operasi-bom-air`.
 > Fitur A–E masih **usulan**, dan satu fitur baru dimulai setelah Humam bilang **"gas"**.
 
 ---
@@ -15,7 +16,7 @@
 3. [Rencana per fitur](#3-rencana-per-fitur)
 4. [Cara menguji](#4-cara-menguji)
 5. [Checklist sebelum buka PR](#5-checklist-sebelum-buka-pr)
-6. [Deploy ke Vercel](#6-deploy-ke-vercel)
+6. [Deploy ke Cloudflare](#6-deploy-ke-cloudflare)
 
 ---
 
@@ -23,13 +24,15 @@
 
 | Langkah | Apa yang dilakukan | Status |
 |---|---|---|
-| 1.1 | Repo: `humamisme21/humam-belajar`, folder `operasi-bom-air/`. | ✅ Sudah ada |
+| 1.1 | Repo: awalnya folder `operasi-bom-air/` di `humamisme21/humam-belajar`, sejak 14 Des repo sendiri `humamisme21/operasi-bom-air`. | ✅ |
 | 1.2 | Repo tersambung ke sesi Claude, jadi Claude bisa membuat branch dan membuka PR. | ✅ 24 Okt |
 | 1.3 | `index.html` (905 baris) dan `tests/smoke.py` sudah ada di repo. `tests/out/` sudah masuk `.gitignore`. | ✅ Sudah ada (lalu diganti di 1.6) |
 | 1.4 | Uji pembanding pada `main` **sebelum mengubah apa pun**. | ✅ 24 Okt, hasilnya di bawah |
 | 1.5 | Perbaiki tes yang kadang gagal (*flaky*) di `hp-batas`, sekalian tambah 3 cek dasar. | ✅ 24 Okt, 12/12 dalam 3 putaran |
-| 1.6 | **Pindah ke Next.js** untuk Vercel. Logika game dipindah apa adanya ke `lib/game.js`, tampilan ke `components/Game.jsx`, dan tes ke `tests/smoke.mjs` (Node). | ✅ 24 Okt, 12/12 dalam 3 putaran |
-| 1.7 | Sambungkan repo ke Vercel (lihat [bagian 6](#6-deploy-ke-vercel)). | ⏳ Humam |
+| 1.6 | **Pindah ke Next.js**. Logika game dipindah apa adanya ke `lib/game.js`, tampilan ke `components/Game.jsx`, dan tes ke `tests/smoke.mjs` (Node). | ✅ 24 Okt, 12/12 dalam 3 putaran |
+| 1.7 | ~~Vercel~~ (proyeknya dihapus 25 Okt). | ❌ Dibatalkan |
+| 1.8 | **Pisah repo + pindah ke Cloudflare:** `output: 'export'`, `wrangler.toml`, tes menyajikan `out/`, Next 16.5.1 (tambalan keamanan). | ✅ 14 Des, 18/18 dalam 3 putaran |
+| 1.9 | Sambungkan repo ke Cloudflare (lihat [bagian 6](#6-deploy-ke-cloudflare)). | ⏳ Humam |
 
 **Hasil uji pembanding (24 Okt, `main` @ `8f43200`):**
 
@@ -59,7 +62,7 @@ Alur ini dipakai untuk **setiap** fitur, supaya kerjanya rapi dan Humam selalu p
 5. **Uji** dengan cek sintaks, smoke test, dan checklist manual (bagian 4).
 6. **Buka PR** berisi ringkasan perubahan, screenshot desktop dan HP, serta hasil tes.
 7. **Humam klik Merge.** Claude tidak pernah merge sendiri.
-8. **Deploy otomatis.** Vercel membuat *preview* untuk setiap PR, lalu meng-update versi tayang setelah di-merge (bagian 6).
+8. **Deploy otomatis.** Setelah di-merge ke `main`, Cloudflare membangun ulang dan meng-update versi tayang (bagian 6).
 
 ---
 
@@ -195,16 +198,15 @@ Urutan yang disarankan: dari yang **paling kecil dan paling aman** ke yang palin
 
 ## 4. Cara menguji
 
-Semua perintah dijalankan dari folder `operasi-bom-air/`.
+Semua perintah dijalankan dari akar repo `operasi-bom-air/`.
 
 ### 4.0 Persiapan di laptop (sekali saja)
 
 1. Pasang **Node.js 22** (LTS) dari https://nodejs.org. Cek dengan `node -v`.
 2. Ambil kode terbaru:
    ```bash
-   git clone https://github.com/humamisme21/humam-belajar.git   # kalau belum pernah
-   cd humam-belajar && git pull                                   # kalau sudah ada
-   cd operasi-bom-air
+   git clone https://github.com/humamisme21/operasi-bom-air.git   # kalau belum pernah
+   cd operasi-bom-air && git pull                                   # kalau sudah ada
    ```
 3. Pasang library dan browser untuk tes:
    ```bash
@@ -220,17 +222,19 @@ npm run dev
 
 Buka http://localhost:3000. Setiap kali kode diubah lalu disimpan, halaman refresh sendiri. Matikan dengan `Ctrl + C`.
 
-> Ada ikon bulat "N" kecil di pojok kiri bawah? Itu penanda mode pengembangan Next.js, dan tidak muncul di Vercel.
+> Ada ikon bulat "N" kecil di pojok kiri bawah? Itu penanda mode pengembangan Next.js, dan tidak muncul di versi tayang.
 
 **Coba di HP lewat Wi-Fi yang sama:** jalankan `npm run dev -- -H 0.0.0.0`, lalu buka `http://<IP-laptop>:3000` di HP.
 
-### 4.2 Build (sama seperti yang dilakukan Vercel)
+### 4.2 Build (sama seperti yang dilakukan Cloudflare)
 
 ```bash
 npm run build
 ```
 
-Kalau berakhir dengan daftar route (`○ /`) tanpa tulisan `Error`, berarti **aman**. Kalau di sini gagal, di Vercel pasti juga gagal.
+Kalau berakhir dengan daftar route (`○ /`) tanpa tulisan `Error`, berarti **aman**, dan folder `out/` berisi file siap tayang. Kalau di sini gagal, di Cloudflare pasti juga gagal.
+
+Mau lihat persis seperti di Cloudflare? Jalankan `npm run preview`, lalu buka alamat yang muncul (biasanya http://localhost:8787).
 
 ### 4.3 Tes otomatis (smoke test)
 
@@ -239,7 +243,7 @@ npm test             # 1 putaran (butuh npm run build dulu)
 npm run test:ketat   # 3 putaran, wajib sebelum buka PR
 ```
 
-Tes menyalakan server lokal dari hasil build, lalu membuka game di **desktop (1280×800)** dan **HP (390×780)**. Di tiap ukuran ada 3 skenario: main biasa (`-main`), uji asap tetangga (`-batas`, membuka `/?uji=batas`), dan papan skor (`-skor`). Totalnya 6 skenario per putaran.
+Tes menyajikan folder `out/` hasil build di http://localhost:3123, lalu membuka game di **desktop (1280×800)** dan **HP (390×780)**. Di tiap ukuran ada 3 skenario: main biasa (`-main`), uji asap tetangga (`-batas`, membuka `/?uji=batas`), dan papan skor (`-skor`). Totalnya 6 skenario per putaran.
 
 | # | Yang dicek | Nama di keluaran | Lulus kalau |
 |---|---|---|---|
@@ -276,10 +280,10 @@ Hasil: 6/6 lulus
 
 Kalau ada yang gagal, keluarannya menyebut nama ceknya, misalnya `GAGAL hp-main ... gagal: bom_air`. Lihat juga screenshot-nya di `tests/out/`.
 
-**Menguji versi yang sudah di-deploy** (preview PR atau versi tayang):
+**Menguji versi yang sudah tayang:**
 
 ```bash
-BASE_URL=https://alamat-dari-vercel.vercel.app npm test
+BASE_URL=https://operasi-bom-air.honesthumam.workers.dev npm test
 ```
 
 Di Windows PowerShell: `$env:BASE_URL="https://..."; npm test`
@@ -289,7 +293,7 @@ Setiap fitur baru **menambah baris tes sendiri** (lihat bagian "Cara menguji" di
 ### 4.4 Checklist manual (Humam, ±5 menit)
 
 - [ ] Main satu misi penuh di laptop sampai layar akhir.
-- [ ] Main di HP sungguhan (link preview Vercel atau lewat Wi-Fi), cukup sampai gelombang 2.
+- [ ] Main di HP sungguhan (alamat workers.dev atau lewat Wi-Fi), cukup sampai gelombang 2.
 - [ ] Tombol Jeda, Kecepatan 2×, Peta baru, Spasi, dan N berfungsi.
 - [ ] Aktifkan "kurangi gerakan" di pengaturan HP atau laptop, lalu pastikan api tidak berkedip berlebihan.
 - [ ] Semua teks baru berbahasa Indonesia dan tidak ada yang terpotong.
@@ -310,22 +314,29 @@ Setiap fitur baru **menambah baris tes sendiri** (lihat bagian "Cara menguji" di
 
 ---
 
-## 6. Deploy ke Vercel
+## 6. Deploy ke Cloudflare
+
+Game ini cuma file statis (HTML, CSS, JS di folder `out/`), jadi Cloudflare menyajikannya sebagai Worker tanpa kode server.
+Worker-nya bernama `operasi-bom-air`, **terpisah** dari Worker Kebun Amal walau satu akun.
 
 **Pemasangan pertama (sekali saja, oleh Humam):**
 
-1. Masuk ke https://vercel.com pakai akun GitHub.
-2. **Add New → Project**, lalu pilih repo `humamisme21/humam-belajar` dan klik **Import**.
-3. Di **Root Directory**, klik **Edit** dan pilih folder `operasi-bom-air`. Ini penting karena repo ini juga berisi `kebun-amal`.
-4. Framework Preset otomatis terdeteksi sebagai **Next.js**. Pengaturan lain biarkan bawaan.
-5. Klik **Deploy**. Tunggu ±1 menit sampai muncul alamat seperti `operasi-bom-air-xxx.vercel.app`.
-6. Kabari Claude alamatnya, supaya bisa dicatat di `CLAUDE.md` dan dipakai untuk tes `BASE_URL`.
+1. Buka https://dash.cloudflare.com, lalu **Workers & Pages → Create → Import a repository**.
+2. Pilih akun GitHub `humamisme21`, lalu repo **`operasi-bom-air`**. Kalau tidak muncul, klik pengaturan GitHub app Cloudflare dan tambahkan repo ini ke daftar *Only select repositories*.
+3. Isi pengaturan:
+   - **Project name:** `operasi-bom-air` (harus sama dengan `name` di `wrangler.toml`)
+   - **Build command:** `npm run build`
+   - **Deploy command:** `npx wrangler deploy`
+   - **Path / Root directory:** `/` (biarkan kosong/bawaan)
+4. Klik **Create and deploy**. Tunggu ±2 menit sampai statusnya hijau.
+5. Buka https://operasi-bom-air.honesthumam.workers.dev dan main satu ronde.
 
 **Setelah tersambung, semuanya otomatis:**
 
-- Setiap PR mendapat **link preview** sendiri di kolom komentar PR. Link itu bisa langsung dicoba di HP sebelum di-merge.
-- Setelah PR di-merge ke `main`, versi tayang otomatis ter-update.
-- Kalau ada yang rusak, buka **Deployments** di Vercel, pilih deploy sebelumnya, lalu klik **Promote to Production** untuk kembali ke versi lama.
+- Setiap push/merge ke `main` membuat Cloudflare build dan deploy ulang. Lihat statusnya di tab **Deployments** Worker tersebut.
+- Kalau versi baru rusak: di **Deployments**, pilih versi sebelumnya lalu **Rollback**.
+
+**Deploy manual dari laptop (cadangan):** `npm run build && npx wrangler login && npm run deploy`.
 
 **Artifact claude.ai lama (Versi 2)** dibekukan. Artifact tidak bisa menjalankan Next.js, jadi versi itu tidak diperbarui lagi.
 

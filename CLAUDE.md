@@ -1,6 +1,6 @@
 # Operasi Bom Air — Brief untuk Claude Code
 
-> Baca seluruh file ini sebelum mengubah kode. Ini serah terima dari chat Claude tanggal 21–24 Oktober 2026. Proyek **sudah jadi dan bisa dimainkan**. Sejak 24 Okt sudah dipindah ke Next.js. Tugasmu melanjutkan, bukan membangun ulang.
+> Baca seluruh file ini sebelum mengubah kode. Ini serah terima dari chat Claude tanggal 21–24 Oktober 2026. Proyek **sudah jadi dan bisa dimainkan**. Sejak 24 Okt sudah dipindah ke Next.js, dan sejak 14 Des pindah ke repo sendiri + Cloudflare. Tugasmu melanjutkan, bukan membangun ulang.
 
 ## 1. Pemilik & cara kerja
 
@@ -12,18 +12,20 @@
 
 ## 2. Apa ini
 
-Simulasi kebakaran hutan interaktif bergaya kartun. Sejak Versi 3 (24 Okt 2026), game ini jadi **aplikasi Next.js** supaya bisa di-deploy ke **Vercel**. Logika game tetap sama persis dengan versi satu file sebelumnya.
+Simulasi kebakaran hutan interaktif bergaya kartun. Sejak Versi 3 (24 Okt 2026), game ini jadi **aplikasi Next.js**. Sejak 14 Des 2026 hasil build-nya berupa file statis yang tayang di **Cloudflare Workers**. Logika game tetap sama persis dengan versi satu file sebelumnya.
 
 - Api menjalar **setiap 1 detik simulasi** dan lebih cepat ke arah angin.
 - Pemain **klik peta**. Pesawat datang dan menjatuhkan bom air di titik itu.
 - Skor utama: **hektar selamat** (1 petak = 4 ha).
 - Ada **garis batas negara** di tepi kanan. Setiap asap yang melewatinya memunculkan notifikasi: *"Kabar dari tetangga: lho, kok asapnya ke sini lagi?"* 😅
 - **Versi tayang lama:** artifact claude.ai https://claude.ai/artifact/6MzkjEXEYFmvWvKHW5SG6M (Versi 2, satu file). Versi ini **dibekukan**. Kodenya bisa diambil dari commit `8f43200` (`operasi-bom-air/index.html`).
-- **Versi tayang baru:** Vercel, https://humam-belajar-operasi-bom-air-aam-c470.vercel.app
-  - Proyek Vercel: `humam-belajar-operasi-bom-air` (tim `aam-c470`), Root Directory = `operasi-bom-air`.
-  - `vercel.json` mengunci `framework: nextjs`. Proyek ini dibuat saat foldernya masih HTML biasa, jadi tanpa file itu Vercel mencari folder `public` dan deploy gagal.
-  - ⚠️ **Proyek Vercel `humam-belajar` (tanpa akhiran) adalah tempat tayang Kebun Amal** (`humam-belajar.vercel.app`, membaca seluruh repo). **Jangan pernah menyarankan menghapusnya.** Wajar kalau setiap PR menampilkan 2 status Vercel.
-  - Deployment Protection aktif, jadi link preview PR hanya bisa dibuka setelah login Vercel. Container Claude Code juga tidak bisa mengakses `*.vercel.app`, sehingga tes `BASE_URL` dijalankan oleh Humam.
+- **Versi tayang:** Cloudflare Workers, https://operasi-bom-air.honesthumam.workers.dev
+  - **Repo sendiri:** `humamisme21/operasi-bom-air`. Dulu folder `operasi-bom-air/` di repo `humam-belajar`, lalu dipisah (riwayat commit ikut) supaya **tidak pernah menyentuh Kebun Amal**. Jangan disatukan lagi.
+  - `next.config.mjs` memakai `output: 'export'`, jadi `npm run build` menghasilkan folder `out/` berisi file statis. Tidak ada kode server.
+  - `wrangler.toml` menyajikan `out/` sebagai *static assets* (`not_found_handling = "404-page"`). Worker bernama `operasi-bom-air`, terpisah dari Worker Kebun Amal walau satu akun Cloudflare.
+  - Workers Builds tersambung ke GitHub: setiap push ke `main` otomatis build (`npm run build`) lalu deploy (`npx wrangler deploy`).
+  - Riwayat: 24 Okt–25 Okt sempat di Vercel. Proyek Vercel sudah dihapus Humam 25 Okt, jadi `vercel.json` dibuang.
+  - Container Claude Code tidak bisa membuka `*.workers.dev`, jadi tes `BASE_URL` ke versi tayang dijalankan oleh Humam.
 
 ## 3. Aturan main (angka ada di konstanta paling atas `lib/game.js`)
 
@@ -54,7 +56,7 @@ Simulasi kebakaran hutan interaktif bergaya kartun. Sejak Versi 3 (24 Okt 2026),
 ## 4. Peta kode
 
 ```
-operasi-bom-air/
+operasi-bom-air/   (akar repo)
 ├── app/
 │   ├── layout.jsx      # <html lang="id">, judul, viewport, font Google
 │   ├── page.jsx        # halaman utama, cuma menampilkan <Game />
@@ -65,7 +67,9 @@ operasi-bom-air/
 │   └── game.js         # SELURUH logika game: startGame() -> fungsi pembersih
 ├── tests/smoke.mjs     # tes otomatis (Playwright)
 ├── plan.md             # rencana kerja & pengujian
-└── package.json        # skrip: dev, build, start, test, test:ketat
+├── next.config.mjs     # output: 'export' -> folder out/
+├── wrangler.toml       # Worker Cloudflare yang menyajikan out/
+└── package.json        # skrip: dev, build, preview, deploy, test, test:ketat
 ```
 
 - **CSS (`app/globals.css`):** token warna dan font di `:root`. Satu tampilan malam yang **sengaja tunggal**, tanpa versi terang. Font Baloo 2 + Lilita One dari Google Fonts (`<link>` di `layout.jsx`).
@@ -86,10 +90,11 @@ operasi-bom-air/
 
 ## 5. Batasan yang harus dijaga
 
+- **Harus tetap statis:** jangan pakai fitur yang butuh server (API route, `cookies()`, `next/image` dengan optimasi, ISR). `output: 'export'` akan menolak build-nya.
 - **Next.js App Router + JavaScript biasa** (tanpa TypeScript), tanpa library tambahan kecuali benar-benar perlu dan sudah di-"gas" Humam. Versi di `package.json` dikunci (tanpa `^`).
 - **Logika game tetap di satu file** `lib/game.js`. Jangan dipecah ke state React. Biarkan kanvas dan loop-nya bekerja seperti sekarang.
 - **Setiap listener atau timer baru wajib ikut dibersihkan** (pakai `on` / `ac.signal`, atau tambahkan ke fungsi pembersih).
-- **Kode yang menyentuh `window`, `document`, atau `localStorage`** hanya boleh jalan di dalam `startGame()` atau `useEffect`, jangan di level modul, karena halaman di-render dulu di server.
+- **Kode yang menyentuh `window`, `document`, atau `localStorage`** hanya boleh jalan di dalam `startGame()` atau `useEffect`, jangan di level modul, karena halaman di-render dulu saat build (`output: 'export'`).
 - **Harus jalan di HP** (±390 px). Halaman tidak boleh bisa digeser ke samping. Input pakai `pointerdown`.
 - **Tanpa `alert()` atau `confirm()`.**
 - **Hormati `prefers-reduced-motion`.**
@@ -97,15 +102,16 @@ operasi-bom-air/
 
 ## 6. Cara mengecek
 
-Jalankan dari folder `operasi-bom-air/`:
+Jalankan dari akar repo:
 
 ```bash
 npm install                 # sekali saja (dan setiap package.json berubah)
 npm run dev                 # main di http://localhost:3000, otomatis refresh saat kode diubah
-npm run build               # build produksi, sama seperti yang dilakukan Vercel
-npm test                    # tes otomatis 1 putaran (menyalakan server dari hasil build)
+npm run build               # build produksi -> folder out/, sama seperti yang dilakukan Cloudflare
+npm run preview             # (opsional) menjalankan out/ lewat wrangler dev, mirip versi tayang
+npm test                    # tes otomatis 1 putaran (menyajikan folder out/ di port 3123)
 npm run test:ketat          # tes otomatis 3 putaran
-BASE_URL=https://xxx.vercel.app npm test   # menguji versi yang sudah di-deploy
+BASE_URL=https://operasi-bom-air.honesthumam.workers.dev npm test   # menguji versi tayang
 ```
 
 `tests/smoke.mjs` memainkan game di ukuran desktop dan HP, lalu menyimpan screenshot ke `tests/out/`. Yang dicek:
@@ -117,7 +123,7 @@ BASE_URL=https://xxx.vercel.app npm test   # menguji versi yang sudah di-deploy
 
 Untuk asap tetangga, tes membuka `/?uji=batas` lalu memastikan gelembung `#neighbor` pernah muncul (dipantau pakai `MutationObserver`). Kalau gagal, keluarannya menyebut nama cek yang gagal.
 
-Hasil terakhir (24 Okt, Versi 3.1 papan skor): 18/18 lulus dalam tiga putaran di build produksi. Ada 6 skenario per putaran, termasuk `-skor` di desktop dan HP. Tes urutan sudah dibuktikan bisa menangkap bug: kalau urutan sengaja dibalik, tesnya gagal.
+Hasil terakhir (14 Des, Versi 3.2 Cloudflare, Next 16.5.1): 18/18 lulus dalam tiga putaran dari folder `out/`. `npm audit`: 0 kerentanan. Ada 6 skenario per putaran, termasuk `-skor` di desktop dan HP. Tes urutan sudah dibuktikan bisa menangkap bug: kalau urutan sengaja dibalik, tesnya gagal.
 
 Di container Claude Code, Playwright di `package.json` dikunci ke 1.63.0 supaya cocok dengan Chromium bawaan di `/opt/pw-browsers`. Jangan jalankan `playwright install` di sana. Kalau suatu saat versinya tidak cocok, set `PW_CHROMIUM=/opt/pw-browsers/chromium`. Di laptop Humam, jalankan sekali `npx playwright install chromium`.
 
